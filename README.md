@@ -16,7 +16,7 @@ Pakete und Daten laden (ca. 194 MB):
 
 ## Fahrplan
 
-- [ ] 1. Daten laden und prüfen
+- [x] 1. Daten laden und prüfen
 - [ ] 2. Explorative Analyse
 - [ ] 3. Bereinigung
 - [ ] 4. Baseline (Wert vor 168 Stunden)
