@@ -1,7 +1,7 @@
 """Prognose gegen Messung als Diagramme, aus gespeicherten Prognosen in MLflow.
 
 Aufruf im Projektordner: python src/plot_forecasts.py [fold] [beginn] [ende]
-Es wird nichts neu gerechnet. Der Test ist erst in Schritt 7 dran.
+Es wird nichts neu gerechnet. Testprognosen gibt es erst, nachdem Schritt 7 gelaufen ist.
 """
 import sys
 
@@ -19,7 +19,8 @@ from check_data import REPORTS, SITES  # noqa: E402
 from experiment import load_raw  # noqa: E402
 from metrics import Evaluator  # noqa: E402
 
-RUN = "sieger_alle_starts"
+RUNS = {"test": "test_final"}  # sonst die Folds aus Schritt 5
+DEFAULT_RUN = "sieger_alle_starts"
 ACTUAL, FORECAST, INK = "#257de0", "#f47230", "#666666"
 BLUES = LinearSegmentedColormap.from_list("blau", ["#cce3fd", "#338ced", "#0e3d7e"])
 
@@ -27,10 +28,16 @@ BLUES = LinearSegmentedColormap.from_list("blau", ["#cce3fd", "#338ced", "#0e3d7
 def load_predictions(fold: str) -> pd.DataFrame:
     """Zeile = (Zielstunde, Prognosetag 1..7), Spalte = Gebäude."""
     tracking.setup("energieprognose")
-    run = tracking.mlflow.search_runs(filter_string=f"attributes.run_name = '{RUN}'",
+    name = RUNS.get(fold, DEFAULT_RUN)
+    run = tracking.mlflow.search_runs(filter_string=f"attributes.run_name = '{name}'",
                                       order_by=["attributes.start_time DESC"], max_results=1)
+    if run.empty:
+        raise LookupError(f"Keine gespeicherten Prognosen für {fold} (MLflow-Lauf {name} fehlt).")
     path = tracking.mlflow.artifacts.download_artifacts(run_id=run["run_id"][0], artifact_path="prognosen.parquet")
-    p = pd.read_parquet(path, filters=[("fold", "==", fold)])
+    return by_target_hour(pd.read_parquet(path, filters=[("fold", "==", fold)]))
+
+
+def by_target_hour(p: pd.DataFrame) -> pd.DataFrame:
     hour = p["prognosestart"] + pd.to_timedelta(p["horizont"] - 1, unit="h")
     day = ((p["horizont"] - 1) // 24 + 1).rename("tag")
     return p.drop(columns=["fold", "prognosestart", "horizont"]).set_index([hour.rename("zeit"), day])
@@ -103,10 +110,11 @@ def _style(ax) -> None:
 
 
 def main(fold: str = "fold1", start: str = "2016-11-07", end: str = "2016-11-27 23:00") -> None:
-    if fold == "test":
-        raise PermissionError("Der Test ist erst in Schritt 7 dran.")
     raw = load_raw()
-    actual, pred = clean_actual(raw, Evaluator(raw)), load_predictions(fold)
+    draw(fold, clean_actual(raw, Evaluator(raw)), load_predictions(fold), start, end)
+
+
+def draw(fold: str, actual: pd.DataFrame, pred: pd.DataFrame, start: str, end: str) -> None:
     wape = wape_per_building(actual, pred)
     plot_time(actual, pred, wape, start, end, REPORTS / f"prognose_verlauf_{fold}.png")
     plot_scatter(actual, pred, REPORTS / f"prognose_streuung_{fold}.png")

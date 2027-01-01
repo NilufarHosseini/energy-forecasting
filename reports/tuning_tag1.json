@@ -1,0 +1,22 @@
+{
+  "horizont": "tag1",
+  "gruppen": [
+    "kalender",
+    "lags",
+    "niveau",
+    "profil",
+    "gebaeudedaten"
+  ],
+  "ziel": "niveau_l1",
+  "parameter": {
+    "learning_rate": 0.03134257506736044,
+    "num_leaves": 230,
+    "min_data_in_leaf": 36,
+    "feature_fraction": 0.5977173342603321,
+    "bagging_fraction": 0.7254041545004999,
+    "lambda_l1": 0.8538113680608137,
+    "lambda_l2": 0.021061414447786
+  },
+  "runden": 793,
+  "trainingspaare": 1500
+}

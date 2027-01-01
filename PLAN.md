@@ -9,8 +9,8 @@ Jeder Schritt endet mit einer Entscheidung. Erst danach beginnt der nächste.
 | 3 | Zwei Baselines als erste MLflow-Runs | Welchen Wert muss jedes Modell schlagen? | erledigt |
 | 4 | Feature Engineering mit Leakage-Tests | Welche Feature-Gruppen helfen? | erledigt |
 | 5 | LightGBM mit Standardwerten, zwei Zielgrößen, Vergleich mit XGBoost | Welche Zielgröße und welches Verfahren? | erledigt |
-| 6 | Tuning mit Optuna (30 bis 50 Versuche) | Ist der Gewinn größer als die Schwankung zwischen den Folds? | offen |
-| 7 | Validierung, einmal Test, Registrierung | Wird das Modell `champion`? | offen |
+| 6 | Tuning mit Optuna (30 bis 50 Versuche) | Ist der Gewinn größer als die Schwankung zwischen den Folds? | erledigt |
+| 7 | Validierung, einmal Test, Registrierung | Wird das Modell `champion`? | erledigt |
 | 8 | Prognose und Monitoring | Wann wird neu trainiert? | offen |
 
 ## Feste Regeln für die Bewertung
@@ -136,6 +136,10 @@ nicht. XGBoost ist gleichauf, deshalb kein Wechsel.
 `num_leaves`, `min_data_in_leaf`, `learning_rate`, `feature_fraction`, `lambda_l1`, `lambda_l2`.
 Baumzahl über Early Stopping. Jeder Versuch ist ein MLflow-Run.
 
+**Ergebnis** (`reports/tuning_*.md`): Feiertags-Features helfen bei Tag 2 bis 7, bei Tag 1 nicht.
+Tuning bringt nur rund 0,1 Punkte. Die Suche wurde nach 25 und 26 vollständigen Versuchen beendet.
+Die geplante Prüfung der besten drei auf den vollständigen Folds entfiel, die Validierung entschied.
+
 ## Schritt 7: Finale
 
 1. Finalisten auf der Validierung vergleichen, Einstellungen festlegen.
@@ -144,6 +148,10 @@ Baumzahl über Early Stopping. Jeder Versuch ist ein MLflow-Run.
 4. Modell registrieren. Alias `champion` nur, wenn es beide Baselines schlägt.
 
 Nach dem Testergebnis wird nichts mehr optimiert.
+
+**Ergebnis** (`reports/validierung.md`, `reports/test.md`): WAPE im Test 7,97 % ohne Messfehler und
+11,24 % mit allen Werten. Die bessere Baseline liegt bei 10,33 % und 13,65 %. Beide Modelle sind in
+MLflow als `energieprognose_tag1` und `energieprognose_tag2_7` mit Alias `champion` registriert.
 
 ## Schritt 8: Prognose und Monitoring
 

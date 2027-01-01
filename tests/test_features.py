@@ -6,7 +6,7 @@ import pytest
 from baselines import BASELINES
 from check_data import outlier_limit
 from clean_data import reasons_asof
-from features import GROUPS, Context, build
+from features import GROUPS, Context, build, free_day_effect, free_days
 from history import History, LeakageError
 
 H = np.arange(1, 169)
@@ -136,3 +136,21 @@ def test_niveau_nur_mit_eigener_historie(raw, limit):
     assert hist.has_level(np.array([1080])).all()
     level = hist.level(np.array([984]))
     assert level[0, 2] == pytest.approx(np.median(level[0, :2]))
+
+
+def test_effekt_freier_tage_von_hand(raw, limit, temp, meta):
+    """MLK Day (Montag, 2017-01-16) halbiert den Verbrauch. Der Effekt gilt erst ab dem 18."""
+    raw = raw.copy()
+    raw.loc["2017-01-16"] *= 0.5
+    hist, ctx = History(raw, limit), Context(raw.index, raw.columns, meta, temp)
+    before, after = free_day_effect(hist, ctx, hist.pos(["2017-01-17", "2017-01-18"]))
+    assert (after < before - 0.03).all()
+    first = hist.pos(["2016-12-20"])
+    np.testing.assert_array_equal(free_day_effect(hist, ctx, first), np.ones((1, 6)))
+
+
+def test_freie_tage_kalender():
+    idx = pd.date_range("2016-01-01", "2017-12-31 23:00", freq="h")
+    free = set(idx[free_days(idx)].normalize().strftime("%Y-%m-%d"))
+    assert {"2016-11-11", "2016-11-24", "2016-11-25", "2016-12-28", "2017-01-02", "2017-07-04"} <= free
+    assert not {"2016-10-10", "2016-02-15", "2016-11-23", "2017-01-03"} & free

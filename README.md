@@ -20,6 +20,8 @@ Auswertungen und Tests:
     python src/run_baselines.py      # Baselines
     python src/run_features.py       # Feature-Gruppen, einige Minuten
     python src/run_models.py         # Modellvergleich, knapp 30 Minuten
+    python src/run_tuning.py tag1    # Tuning, auch für tag2_7, dauert über eine Stunde
+    python src/run_final.py val      # Finalisten auf der Validierung
     python src/plot_forecasts.py     # Diagramme Prognose gegen Messung
     python -m pytest
 
@@ -36,7 +38,7 @@ Details und Regeln stehen in [PLAN.md](PLAN.md).
 - [x] 3. Bereinigung
 - [x] 4. Baseline (Wert vor 168 Stunden)
 - [x] 5. Feature Engineering
-- [ ] 6. LightGBM trainieren und tunen
+- [x] 6. LightGBM trainieren und tunen
 - [ ] 7. Fehleranalyse und Vergleich mit den Gewinnerlösungen
 
 ## Datenquelle

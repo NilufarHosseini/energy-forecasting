@@ -12,7 +12,11 @@ from clean_data import site_of
 from history import History, require_past
 
 STATE = {"Fox": "AZ", "Panther": "FL", "Bull": "TX"}  # Bundesstaaten passend zu den Zeitzonen
-GROUPS = ["kalender", "lags", "feiertag_lag", "niveau", "profil", "gebaeudedaten", "wetter_vergangen"]
+GROUPS = ["kalender", "lags", "feiertag_lag", "niveau", "profil", "gebaeudedaten", "wetter_vergangen",
+          "freie_tage"]
+# Tage, an denen US-Hochschulen und Büros üblicherweise geschlossen sind
+CLOSED = ("New Year", "Martin Luther King", "Memorial Day", "Independence Day", "Labor Day",
+          "Veterans Day", "Thanksgiving", "Christmas")
 CATEGORICAL = ["standort", "gebaeude", "nutzung"]
 
 
@@ -37,6 +41,9 @@ class Context:
             self.holiday[:, self.site == i] = days.isin(free)[:, None]
             self.bridge[:, self.site == i] = bridge[:, None]
 
+        self.free = free_days(index)
+        self.free_starts = np.flatnonzero(self.free & (self.hour == 0) & (self.weekday < 5))
+
         m = meta.set_index("building_id").loc[columns]
         self.log_area = np.log1p(m["sqm"].to_numpy("float32"))
         self.usage = m["primaryspaceusage"].fillna("unbekannt").astype("category").cat.codes.to_numpy()
@@ -51,6 +58,48 @@ class Context:
         require_past(t, o)
         data = {"temp": self._temp, "temp24": self._temp24, "temp168": self._temp168}[name]
         return np.where((t < 0)[:, None], np.nan, data[np.maximum(t, 0)])[:, self.site]
+
+
+def free_days(index: pd.DatetimeIndex) -> np.ndarray:
+    """Übliche Schließtage, Freitag nach Thanksgiving und 24.12. bis 1.1. Vorab bekannt."""
+    days = index.normalize()
+    us = holidays.US(years=range(index[0].year - 1, index[-1].year + 2))
+    closed = pd.DatetimeIndex([d for d, name in us.items() if name.startswith(CLOSED)])
+    thanksgiving = pd.DatetimeIndex([d for d, name in us.items() if name.startswith("Thanksgiving")])
+    break_ = (index.month == 12) & (index.day >= 24) | (index.month == 1) & (index.day == 1)
+    return days.isin(closed) | days.isin(thanksgiving + pd.Timedelta(days=1)) | break_
+
+
+def free_day_effect(hist: History, ctx: Context, origins: np.ndarray) -> np.ndarray:
+    """Verbrauch an freien Werktagen relativ zum selben Wochentag der zwei Vorwochen.
+
+    Mittel aller freien Werktage, die mindestens einen Tag vor dem Prognosestart enden.
+    Wenige Beobachtungen werden zum Median des Standorts gezogen. Ohne Beobachtung: 1.
+    """
+    def day_mean(start):
+        x = hist.clean[start:start + 24] if start >= 0 else np.empty((0, len(hist.columns)))
+        return np.where(np.isfinite(x).sum(axis=0) >= 12, mean_valid(x), np.nan)
+
+    starts = ctx.free_starts[ctx.free_starts + 48 <= origins.max()]
+    effects = np.full((len(starts), len(hist.columns)), np.nan)
+    for i, s in enumerate(starts):
+        normal = [day_mean(s - lag) for lag in (168, 336) if s >= lag and not ctx.free[s - lag]]
+        if normal:
+            base = mean_valid(np.stack(normal))
+            effects[i] = np.where(base > 0.1, day_mean(s) / np.maximum(base, 0.1), np.nan).clip(0, 2)
+
+    out = np.ones((len(origins), len(hist.columns)))
+    for row, o in enumerate(origins):
+        known = effects[starts + 48 <= o]
+        if not len(known):
+            continue
+        count, mean = np.isfinite(known).sum(axis=0), mean_valid(known)
+        for site in np.unique(ctx.site):
+            c = ctx.site == site
+            if count[c].any():
+                prior = np.nanmedian(mean[c])
+                out[row, c] = (np.nan_to_num(mean[c]) * count[c] + 2 * prior) / (count[c] + 2)
+    return out
 
 
 def build(hist: History, ctx: Context, o: np.ndarray, h: np.ndarray, cutoff: int,
@@ -105,6 +154,17 @@ def build(hist: History, ctx: Context, o: np.ndarray, h: np.ndarray, cutoff: int
         f |= {"temp_24h": day, "temp_7_tage": week, "temp_aenderung": day - week,
               "temp_vor_168h": ctx.weather("temp", t - 168, o),
               "temp_letzter_tag": ctx.weather("temp", t - recent, o)}
+    if "freie_tage" in groups:
+        weekly = np.stack([hist.lookup(t - lag, o) / level for lag in WEEKS])
+        normal = np.stack([~ctx.free[np.maximum(t - lag, 0)] for lag in WEEKS])[..., None]
+        usual = mean_valid(np.where(normal, weekly, np.nan))
+        usual = np.where(np.isfinite(usual), usual, mean_valid(weekly))
+        effect = free_day_effect(hist, ctx, origins)[row]
+        free_workday = (ctx.free[t] & (ctx.weekday[t] < 5))[:, None]
+        f |= {"feiertag_frei": per_row(ctx.free[t]), "frei_effekt": effect, "lag_mittel_normal": usual,
+              "frei_erwartet": np.where(free_workday, usual * effect, usual),
+              "feiertag_frei_vor_168h": per_row(ctx.free[np.maximum(t - 168, 0)]),
+              "feiertag_frei_letzter_tag": per_row(ctx.free[np.maximum(t - recent, 0)])}
     return f, level
 
 

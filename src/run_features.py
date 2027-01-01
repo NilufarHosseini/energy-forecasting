@@ -17,9 +17,10 @@ from check_data import REPORTS, SITES, table
 from experiment import eval_pairs, fold_history, load_context, load_raw, pairs
 from features import CATEGORICAL, GROUPS, build, to_matrix
 from metrics import Evaluator
-from splits import DAY1, DAY2_7, FOLDS, get_split, train_origins
+from splits import DAY1, DAY2_7, FOLDS, Split, get_split, train_origins
 
 MODELS = {"tag1": DAY1, "tag2_7": DAY2_7}
+STEP4_GROUPS = [g for g in GROUPS if g != "freie_tage"]  # kam erst in Schritt 6 dazu
 EVERY = 3            # jeder dritte Prognosestart, damit alle Wochentage vorkommen
 TRAIN_PAIRS = 1500   # zufällige Paare (Start, Horizont), je Paar alle Gebäude
 MIN_FOLDS = 3
@@ -42,15 +43,17 @@ class FoldData:
     h: np.ndarray
 
 
-def prepare(raw, ctx, fold: str, every: int = EVERY) -> dict[str, FoldData]:
-    split = get_split(fold)
+def prepare(raw, ctx, fold: str, every: int = EVERY, train_pairs: int = TRAIN_PAIRS,
+            models: tuple = ("tag1", "tag2_7")) -> dict[str, FoldData]:
+    split = fold if isinstance(fold, Split) else get_split(fold)
     hist = fold_history(raw, split)
     cutoff = int(hist.pos([split.start])[0])
     result = {}
-    for model, horizons in MODELS.items():
+    for model in models:
+        horizons = MODELS[model]
         rng = np.random.default_rng(SEED)
         o, h = pairs(hist.pos(train_origins(split, raw.index[0], max(horizons))), horizons)
-        pick = np.sort(rng.choice(len(o), min(TRAIN_PAIRS, len(o)), replace=False))
+        pick = np.sort(rng.choice(len(o), min(train_pairs, len(o)), replace=False))
         o, h = o[pick], h[pick]
         f, level = build(hist, ctx, o, h, cutoff, GROUPS)
         # Zielwerte mit dem Wissensstand zu Beginn des Prüfzeitraums
@@ -122,7 +125,7 @@ def main() -> None:
                 chosen = ["kalender"]
                 best, gains[model] = run(model, chosen, "kalender")
                 steps.append(step_row(model, "kalender", None, best, True))
-                for group in GROUPS[1:]:
+                for group in STEP4_GROUPS[1:]:
                     scores, gain = run(model, [*chosen, group], f"plus_{group}")
                     keep = bool((wape(scores) < wape(best)).sum() >= MIN_FOLDS
                                 and wape(scores).mean() < wape(best).mean())
