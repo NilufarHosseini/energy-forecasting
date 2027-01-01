@@ -19,6 +19,8 @@ Auswertungen und Tests:
     python src/clean_data.py         # Bereinigung
     python src/run_baselines.py      # Baselines
     python src/run_features.py       # Feature-Gruppen, einige Minuten
+    python src/run_models.py         # Modellvergleich, knapp 30 Minuten
+    python src/plot_forecasts.py     # Diagramme Prognose gegen Messung
     python -m pytest
 
 Ergebnisse in MLflow ansehen (dann http://127.0.0.1:5000 öffnen):

@@ -9,3 +9,4 @@ holidays
 pytest
 requests
 mlflow
+xgboost

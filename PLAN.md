@@ -8,7 +8,7 @@ Jeder Schritt endet mit einer Entscheidung. Erst danach beginnt der nächste.
 | 2 | MLflow, Metriken, Zeit-Folds | Läuft die Bewertung nachvollziehbar? | erledigt |
 | 3 | Zwei Baselines als erste MLflow-Runs | Welchen Wert muss jedes Modell schlagen? | erledigt |
 | 4 | Feature Engineering mit Leakage-Tests | Welche Feature-Gruppen helfen? | erledigt |
-| 5 | LightGBM mit Standardwerten, zwei Zielgrößen, Vergleich mit XGBoost | Welche Zielgröße und welches Verfahren? | offen |
+| 5 | LightGBM mit Standardwerten, zwei Zielgrößen, Vergleich mit XGBoost | Welche Zielgröße und welches Verfahren? | erledigt |
 | 6 | Tuning mit Optuna (30 bis 50 Versuche) | Ist der Gewinn größer als die Schwankung zwischen den Folds? | offen |
 | 7 | Validierung, einmal Test, Registrierung | Wird das Modell `champion`? | offen |
 | 8 | Prognose und Monitoring | Wann wird neu trainiert? | offen |
@@ -126,6 +126,10 @@ brechen ab. `tests/test_features.py` verändert die Zukunft und prüft, dass kei
     eigener Historie, sonst entstehen riesige Zielwerte.
 - **XGBoost als Vergleich:** gleiche Features, Folds und ähnlicher Aufwand. Wechsel nur, wenn es
   in den meisten Folds besser ist und der Abstand größer ist als die Schwankung.
+
+**Ergebnis** (`reports/modelle.md`): LightGBM mit Zielgröße B und 400 Bäumen für beide Modelle.
+A ist auf den Folds schlechter, auch relativ zum Niveau. Eine Gewichtung nach Gebäudegröße hilft
+nicht. XGBoost ist gleichauf, deshalb kein Wechsel.
 
 ## Schritt 6: Tuning
 

@@ -34,14 +34,15 @@ ROUNDS = 200
 class FoldData:
     names: dict[str, list[str]]  # Gruppe -> Feature-Namen, "basis" immer dabei
     x: np.ndarray
-    y: np.ndarray
+    y: np.ndarray            # kWh / Niveau
+    level_train: np.ndarray
     x_eval: np.ndarray
     level: np.ndarray
     t: np.ndarray
     h: np.ndarray
 
 
-def prepare(raw, ctx, fold: str) -> dict[str, FoldData]:
+def prepare(raw, ctx, fold: str, every: int = EVERY) -> dict[str, FoldData]:
     split = get_split(fold)
     hist = fold_history(raw, split)
     cutoff = int(hist.pos([split.start])[0])
@@ -59,10 +60,10 @@ def prepare(raw, ctx, fold: str) -> dict[str, FoldData]:
             raise ValueError(f"Unplausibles Trainingsziel: {y[ok].max():.0f}-faches Niveau")
         x = to_matrix(f)[ok]
 
-        oe, he = eval_pairs(hist, split, horizons, EVERY)
+        oe, he = eval_pairs(hist, split, horizons, every)
         fe, level_e = build(hist, ctx, oe, he, cutoff, GROUPS)
         result[model] = FoldData(group_names(hist, ctx, o[:1], h[:1], cutoff), x, y[ok].astype("float32"),
-                                 to_matrix(fe), level_e, oe + he - 1, he)
+                                 level.reshape(-1)[ok], to_matrix(fe), level_e, oe + he - 1, he)
     return result
 
 
