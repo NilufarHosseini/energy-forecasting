@@ -18,7 +18,7 @@ Pakete und Daten laden (ca. 194 MB):
 
 - [x] 1. Daten laden und prüfen
 - [x] 2. Explorative Analyse
-- [ ] 3. Bereinigung
+- [x] 3. Bereinigung
 - [ ] 4. Baseline (Wert vor 168 Stunden)
 - [ ] 5. Feature Engineering
 - [ ] 6. LightGBM trainieren und tunen
