@@ -1,0 +1,10 @@
+# Daten bleiben lokal (Stromdatei ca. 174 MB, GitHub-Limit 100 MB)
+data/raw/*
+data/processed/*
+!data/**/.gitkeep
+models/
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+.env
+.DS_Store
