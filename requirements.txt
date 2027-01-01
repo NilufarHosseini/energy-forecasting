@@ -8,3 +8,4 @@ jupyterlab
 holidays
 pytest
 requests
+mlflow

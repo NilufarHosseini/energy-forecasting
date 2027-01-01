@@ -5,10 +5,10 @@ Jeder Schritt endet mit einer Entscheidung. Erst danach beginnt der nächste.
 | # | Schritt | Entscheidung am Ende | Status |
 |---|---|---|---|
 | 1 | Bereinigung mit Tests | Sind die Markierungen plausibel? | erledigt |
-| 2 | MLflow, Metriken, Zeit-Folds | Läuft die Bewertung nachvollziehbar? | offen |
-| 3 | Zwei Baselines als erste MLflow-Runs | Welchen Wert muss jedes Modell schlagen? | offen |
-| 4 | Feature Engineering mit Leakage-Tests | Welche Feature-Gruppen helfen? | offen |
-| 5 | LightGBM mit Standardwerten, zwei Zielgrößen | Welche Zielgröße? Schlägt es die Baselines? | offen |
+| 2 | MLflow, Metriken, Zeit-Folds | Läuft die Bewertung nachvollziehbar? | erledigt |
+| 3 | Zwei Baselines als erste MLflow-Runs | Welchen Wert muss jedes Modell schlagen? | erledigt |
+| 4 | Feature Engineering mit Leakage-Tests | Welche Feature-Gruppen helfen? | erledigt |
+| 5 | LightGBM mit Standardwerten, zwei Zielgrößen, Vergleich mit XGBoost | Welche Zielgröße und welches Verfahren? | offen |
 | 6 | Tuning mit Optuna (30 bis 50 Versuche) | Ist der Gewinn größer als die Schwankung zwischen den Folds? | offen |
 | 7 | Validierung, einmal Test, Registrierung | Wird das Modell `champion`? | offen |
 | 8 | Prognose und Monitoring | Wann wird neu trainiert? | offen |
@@ -83,7 +83,9 @@ Bei mehreren Gründen gilt der oberste. Es gibt zwei Sichten:
 1. Gleicher Wert vor 168 Stunden.
 2. Mittel derselben Stunde am selben Wochentag aus den letzten 4 Wochen (168, 336, 504, 672 h).
 
-Beide nutzen nur Werte, die beim Prognosestart bekannt sind. Jedes Modell muss beide schlagen.
+Beide nutzen nur bereinigte Werte, die beim Prognosestart bekannt sind. Lücken füllen ältere
+Wochen, dann der letzte bekannte Tag, dann das Niveau. Jedes Modell muss beide schlagen.
+Als Referenz läuft Baseline 1 zusätzlich mit unbereinigten Werten. Ergebnis: `reports/baselines.md`.
 
 ## Schritt 4: Features
 
@@ -102,13 +104,28 @@ Gruppenweise hinzufügen und nur behalten, was in den meisten Folds hilft.
 
 Zukünftiges Wetter nur im separaten Experiment „perfekte Wettervorhersage“.
 
+**Ergebnis** (`reports/features.md`): Regel war eine kleinere WAPE in mindestens 3 von 4 Folds.
+
+| Gruppe | Tag 1 | Tag 2 bis 7 |
+|---|---|---|
+| Kalender, Lags, Niveau, Profil | ja | ja |
+| Feiertag am Lag-Tag | nein | ja (kleiner Gewinn) |
+| Gebäudedaten | ja | nein |
+| Vergangenes Wetter | nein | nein |
+
+**Leakage-Schutz:** Messwerte werden nur über `History` gelesen. Zugriffe ab dem Prognosestart
+brechen ab. `tests/test_features.py` verändert die Zukunft und prüft, dass kein Feature reagiert.
+
 ## Schritt 5: LightGBM
 
 - Ein gemeinsames Modell für alle Gebäude, getrennt für Tag 1 und Tag 2 bis 7.
 - Zwei Zielgrößen auf denselben Folds vergleichen:
   - **A:** `log1p(kWh)` mit L2-Fehler, passt zu RMSLE.
   - **B:** kWh geteilt durch das Niveau des Gebäudes mit L1-Fehler, passt eher zu WAPE.
-    Das Niveau stammt nur aus Werten vor dem Prognosestart.
+    Das Niveau stammt nur aus Werten vor dem Prognosestart. Trainiert wird nur auf Zeilen mit
+    eigener Historie, sonst entstehen riesige Zielwerte.
+- **XGBoost als Vergleich:** gleiche Features, Folds und ähnlicher Aufwand. Wechsel nur, wenn es
+  in den meisten Folds besser ist und der Abstand größer ist als die Schwankung.
 
 ## Schritt 6: Tuning
 

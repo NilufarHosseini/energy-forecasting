@@ -14,13 +14,26 @@ Pakete und Daten laden (ca. 194 MB):
     pip install -r requirements.txt
     python src/download_data.py
 
+Auswertungen und Tests:
+
+    python src/clean_data.py         # Bereinigung
+    python src/run_baselines.py      # Baselines
+    python src/run_features.py       # Feature-Gruppen, einige Minuten
+    python -m pytest
+
+Ergebnisse in MLflow ansehen (dann http://127.0.0.1:5000 öffnen):
+
+    python -m mlflow ui --backend-store-uri sqlite:///mlflow.db
+
 ## Fahrplan
+
+Details und Regeln stehen in [PLAN.md](PLAN.md).
 
 - [x] 1. Daten laden und prüfen
 - [x] 2. Explorative Analyse
 - [x] 3. Bereinigung
-- [ ] 4. Baseline (Wert vor 168 Stunden)
-- [ ] 5. Feature Engineering
+- [x] 4. Baseline (Wert vor 168 Stunden)
+- [x] 5. Feature Engineering
 - [ ] 6. LightGBM trainieren und tunen
 - [ ] 7. Fehleranalyse und Vergleich mit den Gewinnerlösungen
 
